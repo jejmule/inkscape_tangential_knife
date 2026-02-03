@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+    <name>Tangential Knife Control</name>
+    <id>org.jejmule.tangential_knife</id>
+    
+    <param name="active-tab" type="notebook">
+        
+        <page name="machine" gui-text="Machine Settings">
+            <param name="feed" type="float" min="1" max="10000" gui-text="Feed Rate (mm/min):">5000.0</param>
+            <param name="angle_tolerance" type="float" min="0" max="180" gui-text="Corner Lift Angle (deg):">30.0</param>
+            <param name="pneumatic_delay" type="float" min="0" max="5.0" gui-text="Delay after Up/Down (s):">0.2</param>
+            
+            <param name="invert_y" type="bool" gui-text="Origin at Bottom-Left (Flip Y)">true</param>
+            
+            <param name="command_down" type="string" gui-text="Knife DOWN Command:">M54 P3</param>
+            <param name="command_up" type="string" gui-text="Knife UP Command:">M55 P3</param>
+            <param name="tool_change" type="string" gui-text="Start/Tool Change Code:">M92</param>
+            
+            <param name="axis_letter" type="string" gui-text="4th Axis Letter (e.g., A, C):">C</param>
+            <param name="axis_offset" type="float" min="-360" max="360" gui-text="4th Axis Offset (deg):">-53.0</param>
+        </page>
+
+        <page name="file" gui-text="Output File">
+            <label appearance="header">Destination</label>
+            <param name="directory" type="string" gui-text="Directory Path (Optional):"></param>
+            <label>Leave Directory empty to save in the same folder as your SVG file.</label>
+            <param name="filename" type="string" gui-text="Filename:">output.ngc</param>
+        </page>
+        
+    </param>
+
+    <effect>
+        <object-type>path</object-type>
+        <effects-menu>
+            <submenu name="Manufacturing"/>
+        </effects-menu>
+    </effect>
+    
+    <script>
+        <command location="inx" interpreter="python">tangential_knife.py</command>
+    </script>
+</inkscape-extension>
