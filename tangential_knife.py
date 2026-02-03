@@ -21,7 +21,7 @@ class TangentialKnife(inkex.EffectExtension):
         pars.add_argument("--axis_letter", type=str, default="C")
         pars.add_argument("--axis_offset", type=float, default=-53.0)
         
-        # Fichiers
+        # Files
         pars.add_argument("--directory", type=str, default="")
         pars.add_argument("--filename", type=str, default="output.ngc")
 
@@ -37,7 +37,7 @@ class TangentialKnife(inkex.EffectExtension):
                 try:
                     os.makedirs(user_dir)
                 except OSError:
-                    inkex.errormsg(f"Erreur : Impossible de créer le dossier :\n{user_dir}")
+                    inkex.errormsg(f"Error: Unable to create directory:\n{user_dir}")
                     return None
             return os.path.join(user_dir, user_filename)
 
@@ -52,14 +52,14 @@ class TangentialKnife(inkex.EffectExtension):
         return os.path.join(home_dir, user_filename)
 
     def is_path_closed(self, node):
-        """ Vérifie si un chemin est fermé géométriquement """
+        """ Checks if a path is geometrically closed """
         try:
             csp = node.path.to_superpath()
-            # On vérifie chaque sous-chemin, si un seul est ouvert, le path est considéré ouvert
+            # Check each subpath; if any is open, the path is considered open
             for subpath in csp:
                 start = np.array([subpath[0][1][0], subpath[0][1][1]])
                 end = np.array([subpath[-1][1][0], subpath[-1][1][1]])
-                if np.linalg.norm(start - end) > 0.1: # Tolérance 0.1mm
+                if np.linalg.norm(start - end) > 0.1: # Tolerance 0.1mm
                     return False
             return True
         except:
@@ -67,14 +67,14 @@ class TangentialKnife(inkex.EffectExtension):
 
     def optimize_path_order(self, paths):
         """
-        Algorithme de tri Spécial Ski :
-        1. Trous / Inserts (Petits fermés) -> Triés par distance
-        2. Semelle (Grands fermés) -> Triés par distance
-        3. Coupe Rouleau (Ouverts) -> TOUJOURS À LA FIN
+        Optimized Sorting Algorithm:
+        1. Small Closed Paths (e.g. holes) -> Sorted by distance
+        2. Large Closed Paths (e.g. main outline) -> Sorted by distance
+        3. Open Paths (e.g. cuts) -> Always processed LAST
         """
         if not paths: return [], 0
 
-        # 1. Analyse initiale
+        # 1. Initial Analysis
         items = []
         max_area = 0
         open_paths_count = 0
@@ -84,14 +84,14 @@ class TangentialKnife(inkex.EffectExtension):
             area = bbox.area
             center = bbox.center
             
-            # Détection fermeture
+            # Closure detection
             closed = self.is_path_closed(node)
             if not closed:
                 open_paths_count += 1
 
             if area > max_area: max_area = area
             
-            # Point de départ approximatif pour le tri
+            # Approximate start point for sorting
             try:
                 csp = node.path.to_superpath()
                 start_point = (csp[0][0][1][0], csp[0][0][1][1])
@@ -106,22 +106,22 @@ class TangentialKnife(inkex.EffectExtension):
                 'is_large': False
             })
 
-        # 2. Catégorisation
+        # 2. Categorization
         threshold = max_area * 0.6
         
-        group_holes = []   # Petits fermés
-        group_parts = []   # Grands fermés
-        group_cuts = []    # Ouverts (Peu importe la taille)
+        group_holes = []   # Small closed paths
+        group_parts = []   # Large closed paths
+        group_cuts = []    # Open paths (regardless of size)
 
         for item in items:
             if not item['closed']:
-                group_cuts.append(item) # Coupe rouleau
+                group_cuts.append(item) # Open paths
             elif item['area'] >= threshold:
-                group_parts.append(item) # Semelle
+                group_parts.append(item) # Large parts
             else:
-                group_holes.append(item) # Inserts
+                group_holes.append(item) # Small parts
 
-        # 3. Fonction de tri générique (Nearest Neighbor)
+        # 3. Generic Sorting Function (Nearest Neighbor)
         def sort_by_proximity(item_list, start_pos):
             sorted_nodes = []
             current = start_pos
@@ -143,20 +143,20 @@ class TangentialKnife(inkex.EffectExtension):
             
             return sorted_nodes, current
 
-        # 4. Exécution du tri séquentiel
+        # 4. Sequential Sorting Execution
         current_pos = np.array([0.0, 0.0])
         
         final_list = []
         
-        # A. D'abord les trous
+        # A. First, small closed paths
         sorted_holes, current_pos = sort_by_proximity(group_holes, current_pos)
         final_list.extend(sorted_holes)
         
-        # B. Ensuite la semelle
+        # B. Then, large closed paths
         sorted_parts, current_pos = sort_by_proximity(group_parts, current_pos)
         final_list.extend(sorted_parts)
         
-        # C. Enfin la coupe du rouleau (Ouverts)
+        # C. Finally, open paths
         sorted_cuts, current_pos = sort_by_proximity(group_cuts, current_pos)
         final_list.extend(sorted_cuts)
 
@@ -164,7 +164,7 @@ class TangentialKnife(inkex.EffectExtension):
 
     def effect(self):
         if not self.svg.selection:
-            inkex.errormsg("Erreur : Aucun objet sélectionné.")
+            inkex.errormsg("Error: No object selected.")
             return
 
         final_path = self.get_target_path()
@@ -186,7 +186,7 @@ class TangentialKnife(inkex.EffectExtension):
         else:
             self.last_y_screen = 0.0
 
-        # --- TRI OPTIMISÉ ---
+        # --- OPTIMIZED SORTING ---
         raw_paths = list(self.svg.selection.filter(inkex.PathElement))
         paths, open_count = self.optimize_path_order(raw_paths)
 
@@ -208,7 +208,7 @@ class TangentialKnife(inkex.EffectExtension):
         
         self.gcode.append("(--- MAIN CUTTING LOOP ---)")
 
-        # 4. BOUCLE
+        # 4. LOOP
         for node in paths:
             found_path = True
             object_count += 1
@@ -229,7 +229,7 @@ class TangentialKnife(inkex.EffectExtension):
             self.gcode.append("")
         
         if not found_path:
-            inkex.errormsg("Erreur : Convertissez vos objets en chemins (Ctrl+Shift+C).")
+            inkex.errormsg("Error: Convert your objects to paths (Ctrl+Shift+C).")
             return
 
         # 5. FOOTER
@@ -242,7 +242,7 @@ class TangentialKnife(inkex.EffectExtension):
             with open(final_path, 'w', encoding='utf-8') as f:
                 f.write("\n".join(self.gcode))
         except IOError as e:
-            inkex.errormsg(f"Erreur d'écriture :\n{str(e)}")
+            inkex.errormsg(f"Write error:\n{str(e)}")
 
     def add_preview_line(self, x1, y1, x2, y2, type="cut", is_closed=True):
         line = PathElement()
@@ -250,13 +250,13 @@ class TangentialKnife(inkex.EffectExtension):
         
         if type == "cut":
             if is_closed:
-                # BLEU : Chemin Fermé
+                # BLUE: Closed Path
                 line.set('style', 'stroke:#0000FF;stroke-width:0.5;fill:none')
             else:
-                # ORANGE : Chemin Ouvert (Fin de coupe)
+                # ORANGE: Open Path (End of cut)
                 line.set('style', 'stroke:#FFA500;stroke-width:1.5;stroke-opacity:0.8;fill:none')
         else:
-            # ROUGE : Travel
+            # RED: Travel
             line.set('style', 'stroke:#FF0000;stroke-width:0.2;stroke-dasharray:1,1;fill:none')
             
         self.preview_group.add(line)
@@ -277,18 +277,18 @@ class TangentialKnife(inkex.EffectExtension):
         self.preview_group.add(dot)
 
     def process_subpath(self, points):
-        # DETECTER SI LE CHEMIN EST FERMÉ
+        # DETECT IF PATH IS CLOSED
         start_pt = points[0]
         end_pt = points[-1]
         dist_closure = np.linalg.norm(start_pt - end_pt)
         is_closed = dist_closure < 0.1
 
-        # 1. PRÉPARATION GCODE
+        # 1. GCODE PREPARATION
         gcode_points = points.copy()
         if self.options.invert_y:
             gcode_points[:, 1] = self.doc_height - gcode_points[:, 1]
 
-        # 2. CALCUL ANGLES
+        # 2. ANGLE CALCULATION
         deltas = np.diff(gcode_points, axis=0)
         norm = np.linalg.norm(deltas, axis=1)
         valid_indices = norm > 1e-5
@@ -318,7 +318,7 @@ class TangentialKnife(inkex.EffectExtension):
         # --- PREVIEW : Travel ---
         self.add_preview_line(self.last_x_screen, self.last_y_screen, start_x_s, start_y_s, "travel")
         
-        # --- PREVIEW : Flèche Début ---
+        # --- PREVIEW : Start Arrow ---
         self.add_orientation_arrow(start_x_s, start_y_s, angles_screen_deg[0], is_closed)
 
         # --- GCODE ---
@@ -328,7 +328,7 @@ class TangentialKnife(inkex.EffectExtension):
         self.gcode.append(f"{cmd_down}")
         self.gcode.append(f"G4 P{delay}")
 
-        # --- BOUCLE ---
+        # --- LOOP ---
         path_d_preview = f"M {start_x_s},{start_y_s}"
 
         for i in range(len(angles_machine_deg)):
@@ -360,7 +360,7 @@ class TangentialKnife(inkex.EffectExtension):
 
             self.gcode.append(f"G1 X{xg:.3f} Y{yg:.3f} {axis}{a_machine:.3f}")
 
-        # Dessin Coupe
+        # Draw Cut
         poly_cut = PathElement()
         poly_cut.set('d', path_d_preview)
         

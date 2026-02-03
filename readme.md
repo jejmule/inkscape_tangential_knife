@@ -1,11 +1,55 @@
-Tangential Knife Plugin for Inkscape 1.4+A modern Inkscape extension for controlling a tangential knife (steered A-axis cutter) with support for pneumatic lift/drop.This plugin is a complete rewrite of the logic found in older gcodetools forks, optimized for Inkscape 1.4 and Python 3. It utilizes numpy for high-performance vector math and correctly handles object transformations (flipping/scaling) which plagued older versions.🚀 Key FeaturesInkscape 1.4 Compatible: Built on the modern inkex API (EffectExtension).Fixes "Flipped" Parts: Solves the common bug where mirroring a part in Inkscape resulted in incorrect knife angles or offset errors.Numpy Vectorization: Calculates tangent angles ($A$ axis) and segment deltas using vectorized numpy operations for speed and precision.Pneumatic Control: Replaces standard Z-axis stepper moves with M3/M5 commands (and G4 delays) for air-cylinder knife actuation.Smart Cornering: Detects sharp corners and automatically lifts the knife to rotate the blade in the air, preventing material tearing.🧠 The Logic1. The "Flipped Part" FixOlder plugins often read the raw path data (d="M 0,0...") and calculated geometry directly. If a user flipped the object in Inkscape (e.g., scale(-1, 1)), the plugin often processed the original winding order, causing the knife to steer in the wrong direction relative to the cut.The Solution:This plugin uses node.composed_transform() to bake all transforms (groups, scales, flips) into the coordinates before processing.Python# The "Magic Bullet" in tangential_knife.py
-path = node.path.transform(node.composed_transform())
-This ensures the math engine sees exactly what is on the screen, regardless of how the user manipulated the object.2. Tangent CalculationInstead of complex Bezier approximation loops, we linearize the path to a high precision (0.01mm) and use numpy to calculate the angle of every segment simultaneously.Python# Robust angle calculation handling all quadrants
-angles_rad = np.arctan2(deltas[:, 1], deltas[:, 0])
-📦 InstallationThis plugin requires Numpy to be installed in Inkscape's internal Python environment.1. Install Plugin FilesCopy the .inx and .py files to your Inkscape extensions directory:Windows: %APPDATA%\inkscape\extensions\Linux: ~/.config/inkscape/extensions/2. Install Dependencies (Windows)Inkscape for Windows bundles its own isolated Python environment. You must install numpy specifically into this environment.Open Command Prompt as Administrator.Navigate to the Inkscape binary folder (adjust if installed elsewhere):DOScd "C:\Program Files\Inkscape\bin"
-Step A: Ensure PIP is installedDOSpython.exe -m ensurepip
-Step B: Update PIP (Required to avoid SSL/TLS errors on older versions)DOSpython.exe -m pip install --upgrade pip
-Step C: Install NumpyDOSpython.exe -m pip install numpy
-3. Install Dependencies (Linux)Inkscape on Linux typically uses the system Python.Bashsudo apt update
-sudo apt install python3-numpy
-Note: Flatpak/Snap versions of Inkscape are sandboxed and may not detect system libraries. It is recommended to use the PPA or .deb version of Inkscape.⚙️ UsageSelect the path(s) you want to cut.Go to Extensions > Manufacturing > Tangential Knife Control.Parameters:Safe Z Height: (Not used for air knife, but kept for compatibility).Feed Rate: Cutting speed (e.g., 1000 mm/min).Air Pressure Delay: Time in seconds to wait after M3 (down) or M5 (up) for the pneumatic cylinder to actuate.Corner Lift Angle: If the angle between two segments exceeds this (e.g., 45°), the knife will lift, rotate, and drop.📄 OutputThe plugin generates G-code primarily using G1 (Linear Interpolation) for maximum robustness.G1: Used for all cutting moves.M3: Knife DOWN (Air Pressure ON).M5: Knife UP (Air Pressure OFF).A-Axis: Controls the knife rotation (degrees).Disclaimer: Always simulate new G-code or run an "air cut" before powering on the spindle/knife to ensure your machine configuration matches the output.
+# Tangential Knife Control for Inkscape
+
+A clean and simple Inkscape extension for controlling a tangential knife (steered A-axis cutter) with pneumatic lift/drop. This tool is a modern, lightweight alternative to complex Gcodetools, optimized for Inkscape 1.4+.
+
+## Goal
+
+To provide a robust and easy-to-use G-code generator for tangential cutting heads, supporting:
+- **Accurate Tangent Steering:** Calculates the exact angle for the knife (A/C axis).
+- **Pneumatic Control:** Uses M-codes (e.g., M54/M55) for knife Up/Down instead of Z-axis moves.
+- **Smart Cornering:** Automatically lifts and rotates the blade at sharp corners to prevent material tearing.
+- **Optimized Sorting:** Automatically cuts small holes first, then large parts, and finally open cuts.
+
+## Installation
+
+### 1. Install Plugin Files
+Copy the `tangential_knife.inx` and `tangential_knife.py` files to your Inkscape extensions directory:
+- **Windows:** `%APPDATA%\inkscape\extensions\`
+- **Linux:** `~/.config/inkscape/extensions/`
+
+### 2. Install Dependencies
+This plugin requires **Numpy**.
+- **Windows:** Open Command Prompt as Administrator, navigate to Inkscape's bin folder (e.g., `cd "C:\Program Files\Inkscape\bin"`), and run:
+  ```cmd
+  python.exe -m pip install numpy
+  ```
+- **Linux:**
+  ```bash
+  sudo apt install python3-numpy
+  ```
+
+## Usage
+
+1. **Prepare your design:**
+   - Create your cutting paths in Inkscape.
+   - Convert objects to paths (`Path > Object to Path` or `Ctrl+Shift+C`).
+
+2. **Select paths:** Select all the objects you want to cut.
+
+3. **Run the Extension:**
+   - Go to `Extensions > Manufacturing > Tangential Knife Control`.
+
+4. **Configure Parameters:**
+   - **Feed Rate:** Cutting speed.
+   - **Corner Lift Angle:** Threshold angle to lift the knife (e.g., 30°).
+   - **Commands:** Set your specific M-codes for Knife Down/Up (e.g., M54/M55).
+   - **Axis Settings:** Set the axis letter (A or C) and offset.
+
+5. **Generate:** Click **Apply**. The G-code will be saved to the specified file (default `output.ngc`).
+
+## Output
+
+The plugin generates standard G-code:
+- `G1`: Cutting moves.
+- `M54/M55`: Knife Down/Up control.
+- `A/C`: Axis rotation commands.
