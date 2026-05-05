@@ -2,7 +2,7 @@ import inkex
 import numpy as np
 import os
 import tempfile
-from inkex.bezier import cspsubdiv
+from inkex.bezier import cspsubdiv, csparea
 from inkex import Group, PathElement, Circle
 
 class TangentialKnife(inkex.EffectExtension):
@@ -217,6 +217,11 @@ class TangentialKnife(inkex.EffectExtension):
             self.gcode.append(f"(--- OBJECT {object_count} : ID '{obj_id}' ---)")
 
             path = node.path.transform(node.composed_transform())
+
+            # Standardize path direction to ensure identical physical dimensions
+            if csparea(path.to_superpath()) < 0:
+                path = path.reverse()
+
             csp = path.to_superpath()
             cspsubdiv(csp, 0.01)
             
